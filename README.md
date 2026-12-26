@@ -4,12 +4,9 @@
 
 API REST reactiva para gestionar franquicias, sus sucursales y el stock de los productos. Dada una franquicia, responde cuál es el producto con más stock en cada sucursal.
 
-Es una prueba técnica resuelta con Java 21, Spring Boot WebFlux, Clean Architecture y MongoDB, y desplegada en AWS con Terraform.
+Es una prueba técnica resuelta con Java 21, Spring Boot WebFlux, Clean Architecture y MongoDB, con despliegue en AWS mediante Terraform.
 
-- **Swagger UI:** http://3.219.22.151:8080/swagger-ui/index.html
-- **Estado:** http://3.219.22.151:8080/actuator/health
-
-> La demo corre en una sola instancia, sin HTTPS ni autenticación. Si se elimina la infraestructura, estas direcciones dejan de responder.
+> Estuvo publicada en AWS y la infraestructura está apagada para no generar costos. Se puede probar en local con un solo comando o volver a crear con Terraform.
 
 ## Qué mirar primero
 
@@ -182,7 +179,7 @@ Los pasos completos y el detalle de seguridad están en la [guía de despliegue]
 
 ## Limitaciones conocidas
 
-- **Sin HTTPS ni autenticación.** El enunciado no los pedía; cualquiera puede escribir en la demo.
+- **Sin HTTPS ni autenticación.** El enunciado no los pedía. Antes de volver a publicarla habría que agregarlos.
 - **La última escritura prevalece.** Si dos peticiones cambian a la vez el stock del mismo producto, queda el valor de la última; no hay control de versiones.
 - **Una sola instancia,** sin alta disponibilidad, y un cluster M0 compartido, sin backups.
 - **Publicación manual.** GitHub Actions compila y prueba, pero no despliega. El estado de Terraform es local.
@@ -201,6 +198,6 @@ Los pasos completos y el detalle de seguridad están en la [guía de despliegue]
 | Programación reactiva | Extra | WebFlux y Reactor de extremo a extremo |
 | Renombrar franquicia, sucursal y producto | Extra | Tres `PATCH` |
 | Persistencia como infraestructura como código | Extra | Terraform |
-| Solución desplegada en la nube | Extra | AWS |
+| Solución desplegada en la nube | Extra | AWS, ahora apagada |
 
 El trabajo se hizo con ramas `main` y `develop`, un pull request por cambio, Conventional Commits y versiones publicadas como releases.
