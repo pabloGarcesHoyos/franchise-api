@@ -133,6 +133,7 @@ docs                                             referencia de la API y desplieg
 ## Decisiones de diseño
 
 - **Unicidad en la base de datos.** Los nombres repetidos los rechazan los índices únicos de MongoDB, no una consulta previa. Dos peticiones simultáneas con el mismo nombre no pueden crear duplicados; el adaptador traduce el error a un 409.
+- **Actualizaciones atómicas por campo.** Cambiar el nombre o el stock de un producto modifica solo ese campo con `findAndModify`. Así, dos peticiones simultáneas no se pisan y una actualización no vuelve a crear un producto recién borrado.
 - **Tres colecciones en lugar de un documento anidado.** Franquicias, sucursales y productos se guardan por separado, con su propio identificador. Cambiar el stock de un producto no reescribe la franquicia completa. A cambio, la consulta de mayor stock hace una búsqueda por sucursal.
 - **Desempate definido.** Si dos productos empatan en stock, gana el primero por nombre. El orden lo resuelve MongoDB y las sucursales sin productos se omiten.
 - **Validación dentro del flujo reactivo.** Un dato inválido llega como error del `Mono`. El dominio define el tipo de error y solo la capa web conoce los códigos HTTP.
@@ -144,19 +145,19 @@ docs                                             referencia de la API y desplieg
 ./gradlew build
 ```
 
-El build compila, ejecuta las 242 pruebas, valida la cobertura (mínimo 80 % de líneas por módulo) y corre las pruebas de mutación con Pitest.
+El build compila, ejecuta las 249 pruebas, valida la cobertura (mínimo 80 % de líneas por módulo) y corre las pruebas de mutación con Pitest.
 
 | Módulo | Pruebas | Cobertura de líneas | Mutantes eliminados |
 |---|---|---|---|
 | model | 67 | 100 % | 30 de 30 |
-| usecase | 36 | 100 % | 30 de 30 |
-| mongo-repository | 34 | 100 % | 19 de 19 |
+| usecase | 38 | 100 % | 32 de 32 |
+| mongo-repository | 39 | 100 % | 23 de 23 |
 | reactive-web | 93 | 99 % | 58 de 58 |
 | app-service | 12 | sin regla | sin mutación |
 
 La cobertura excluye la clase principal y los paquetes `config`. Los reportes quedan en `<módulo>/build/reports`.
 
-Nueve pruebas usan Docker: siete ejercitan los adaptadores contra un MongoDB real con Testcontainers y dos recorren la API completa con BlockHound activo. Sin Docker se marcan como omitidas y el build no falla.
+Doce pruebas usan Docker: diez ejercitan los adaptadores contra un MongoDB real con Testcontainers y dos recorren la API completa con BlockHound activo. Sin Docker se marcan como omitidas y el build no falla.
 
 GitHub Actions ejecuta el mismo comando en cada pull request y en cada push a `main` y `develop`.
 
@@ -182,7 +183,7 @@ Los pasos completos y el detalle de seguridad están en la [guía de despliegue]
 ## Limitaciones conocidas
 
 - **Sin HTTPS ni autenticación.** El enunciado no los pedía; cualquiera puede escribir en la demo.
-- **Sin control de concurrencia en las actualizaciones.** Cambiar el nombre o el stock lee el documento y lo guarda completo. Si dos peticiones modifican el mismo producto a la vez, prevalece la última, y una actualización simultánea con un borrado puede volver a crear el producto. La solución sería actualizar solo el campo que cambia o usar bloqueo optimista con `@Version`.
+- **La última escritura prevalece.** Si dos peticiones cambian a la vez el stock del mismo producto, queda el valor de la última; no hay control de versiones.
 - **Una sola instancia,** sin alta disponibilidad, y un cluster M0 compartido, sin backups.
 - **Publicación manual.** GitHub Actions compila y prueba, pero no despliega. El estado de Terraform es local.
 - **Solo los endpoints del enunciado.** No hay listados, consultas por identificador ni borrado de franquicias o sucursales.
