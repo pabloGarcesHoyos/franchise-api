@@ -14,8 +14,8 @@ public class RenameProductUseCase {
 
     public Mono<Product> execute(String productId, String name) {
         return productRepository.findById(productId)
-                .switchIfEmpty(Mono.error(() -> new BusinessException(BusinessError.PRODUCT_NOT_FOUND)))
                 .map(product -> product.rename(name))
-                .flatMap(productRepository::save);
+                .flatMap(product -> productRepository.updateName(product.getId(), product.getName()))
+                .switchIfEmpty(Mono.error(() -> new BusinessException(BusinessError.PRODUCT_NOT_FOUND)));
     }
 }

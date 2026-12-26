@@ -14,8 +14,8 @@ public class UpdateProductStockUseCase {
 
     public Mono<Product> execute(String productId, Integer stock) {
         return productRepository.findById(productId)
-                .switchIfEmpty(Mono.error(() -> new BusinessException(BusinessError.PRODUCT_NOT_FOUND)))
                 .map(product -> product.updateStock(stock))
-                .flatMap(productRepository::save);
+                .flatMap(product -> productRepository.updateStock(product.getId(), product.getStock()))
+                .switchIfEmpty(Mono.error(() -> new BusinessException(BusinessError.PRODUCT_NOT_FOUND)));
     }
 }

@@ -24,6 +24,7 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.mongodb.MongoDBContainer;
 import reactor.core.publisher.Flux;
+import reactor.core.publisher.Mono;
 import reactor.test.StepVerifier;
 
 import java.time.Duration;
@@ -162,6 +163,41 @@ class MongoAdaptersIntegrationTest {
 
         StepVerifier.create(products.deleteById(productId).then(products.findById(productId)))
                 .verifyComplete();
+    }
+
+    @Test
+    void shouldKeepBothChangesWhenNameAndStockAreUpdatedAtTheSameTime() {
+        StepVerifier.create(Flux.range(0, 50)
+                        .concatMap(i -> products.save(Product.create("b1", "Burger " + i, 1))
+                                .flatMap(saved -> Mono.when(
+                                                products.updateName(saved.getId(), "Pizza " + i),
+                                                products.updateStock(saved.getId(), 2))
+                                        .then(products.findById(saved.getId()))))
+                        .filter(product -> product.getName().startsWith("Pizza") && product.getStock() == 2)
+                        .count())
+                .expectNext(50L)
+                .verifyComplete();
+    }
+
+    @Test
+    void shouldNotRecreateDeletedProductWhenUpdatingIt() {
+        String productId = products.save(Product.create("b1", "Burger", 10)).map(Product::getId).block();
+
+        StepVerifier.create(products.deleteById(productId)
+                        .then(products.updateStock(productId, 5))
+                        .then(products.updateName(productId, "Pizza"))
+                        .then(products.findById(productId)))
+                .verifyComplete();
+    }
+
+    @Test
+    void shouldRejectRenamingProductToExistingNameInSameBranch() {
+        StepVerifier.create(products.save(Product.create("b1", "Burger", 1))
+                        .then(products.save(Product.create("b1", "Soda", 1)))
+                        .flatMap(soda -> products.updateName(soda.getId(), "Burger")))
+                .expectErrorSatisfies(error -> assertThat(((BusinessException) error).getError())
+                        .isEqualTo(BusinessError.PRODUCT_NAME_ALREADY_EXISTS))
+                .verify();
     }
 
     private List<List<String>> uniqueIndexFields(Class<?> type) {

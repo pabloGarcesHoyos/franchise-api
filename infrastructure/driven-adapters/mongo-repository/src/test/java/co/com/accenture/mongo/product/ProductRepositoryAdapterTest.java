@@ -8,12 +8,19 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.stubbing.OngoingStubbing;
 import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.dao.DuplicateKeyException;
+import org.springframework.data.mongodb.core.FindAndModifyOptions;
+import org.springframework.data.mongodb.core.ReactiveMongoOperations;
+import org.springframework.data.mongodb.core.query.Query;
+import org.springframework.data.mongodb.core.query.Update;
 import reactor.core.publisher.Mono;
 import reactor.test.StepVerifier;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -25,6 +32,9 @@ class ProductRepositoryAdapterTest {
 
     @Mock
     private ProductDataRepository repository;
+
+    @Mock
+    private ReactiveMongoOperations operations;
 
     @InjectMocks
     private ProductRepositoryAdapter adapter;
@@ -127,5 +137,29 @@ class ProductRepositoryAdapterTest {
 
         StepVerifier.create(adapter.findTopByStock("b1"))
                 .verifyComplete();
+    }
+
+    @Test
+    void shouldReturnUpdatedStockAsDomain() {
+        whenUpdating(Update.update("stock", 10)).thenReturn(Mono.just(stored));
+
+        StepVerifier.create(adapter.updateStock("p1", 10))
+                .assertNext(product -> assertThat(product.getStock()).isEqualTo(10))
+                .verifyComplete();
+    }
+
+    @Test
+    void shouldTranslateDuplicateKeyToConflictWhenUpdatingName() {
+        whenUpdating(Update.update("name", "Taken")).thenReturn(Mono.error(new DuplicateKeyException("E11000")));
+
+        StepVerifier.create(adapter.updateName("p1", "Taken"))
+                .expectErrorSatisfies(error -> assertThat(((BusinessException) error).getError())
+                        .isEqualTo(BusinessError.PRODUCT_NAME_ALREADY_EXISTS))
+                .verify();
+    }
+
+    private OngoingStubbing<Mono<ProductDocument>> whenUpdating(Update change) {
+        return when(operations.findAndModify(any(Query.class), eq(change), any(FindAndModifyOptions.class),
+                eq(ProductDocument.class)));
     }
 }
